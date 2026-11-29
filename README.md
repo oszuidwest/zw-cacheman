@@ -293,4 +293,4 @@ The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) bu
 ## Support & License
 
 For support, open an issue in the plugin repository.
-Released under GPLv3 license.
+Released under the GNU General Public License v3.0 or later.

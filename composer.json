@@ -1,6 +1,11 @@
 {
   "name": "oszuidwest/zw-cacheman",
+  "description": "Purges Cloudflare cache when content changes. Queues taxonomy URLs for batch processing.",
   "type": "wordpress-plugin",
+  "license": "GPL-3.0-or-later",
+  "require": {
+    "php": ">=8.4"
+  },
   "require-dev": {
     "phpcompatibility/phpcompatibility-wp": "^2.1",
     "phpstan/extension-installer": "^1.4",
@@ -14,6 +19,19 @@
       "dealerdirect/phpcodesniffer-composer-installer": true,
       "phpstan/extension-installer": true
     },
+    "platform": {
+      "php": "8.4.1"
+    },
     "sort-packages": true
+  },
+  "scripts": {
+    "lint": "phpcs",
+    "lint:fix": "phpcbf",
+    "stan": "phpstan analyse --memory-limit=2G",
+    "quality": [
+      "@lint",
+      "@stan"
+    ],
+    "security": "composer audit --locked --no-interaction"
   }
 }
