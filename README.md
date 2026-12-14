@@ -284,7 +284,7 @@ The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) bu
 
 ## Requirements
 
-- WordPress 7.0+
+- WordPress 7.2+
 - PHP 8.4+
 - Active Cloudflare account with API access
 - A Cloudflare plan that supports URL prefix purging (verified on Business; file purging works on all plans)
