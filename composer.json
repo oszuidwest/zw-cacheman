@@ -7,6 +7,7 @@
     "php": ">=8.4"
   },
   "require-dev": {
+    "php-stubs/wordpress-stubs": "^7.2",
     "phpcompatibility/phpcompatibility-wp": "^2.1",
     "phpstan/extension-installer": "^1.4",
     "phpstan/phpstan": "^2.1",

@@ -76,12 +76,12 @@ readonly class CachemanManager {
 			$this->logger->debug( 'Manager', 'Scheduled missing cron job' );
 		}
 
-		// Add debug logging for cron scheduling checks (WP 6.8+).
+		// Add debug logging for cron scheduling checks.
 		add_filter( 'wp_next_scheduled', $this->log_cron_check( ... ), 10, 3 );
 	}
 
 	/**
-	 * Log cron scheduling checks for debugging (WP 6.8+)
+	 * Log cron scheduling checks for debugging.
 	 *
 	 * @param int|false   $timestamp  Unix timestamp of next scheduled event, or false.
 	 * @param object|null $next_event The next scheduled event object.
