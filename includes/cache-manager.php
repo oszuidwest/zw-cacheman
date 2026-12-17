@@ -142,7 +142,8 @@ readonly class CachemanManager {
 	 * @param int $post_id Post ID.
 	 */
 	public function handle_purge_request( int $post_id ): void {
-		$post = get_post( $post_id );
+		// get_post( 0 ) would return the global post.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
 		if ( $post && 'publish' === $post->post_status ) {
 			$this->purge_post( $post );
 		}

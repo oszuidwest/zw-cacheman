@@ -240,7 +240,7 @@ Replace the example IP and token with the server's dedicated static egress IP an
 ## Developer Hooks
 
 ### `zw_cacheman_purge_post`
-Purge a published post as if it was saved: its own URLs right away, the pages that list it through the queue. Use it when a page changes without a save, for example when a background job attaches media.
+Purge a published post with the same rules as saving it. Use it when its page changes without a save, for example when a background job attaches media.
 
 ```php
 do_action( 'zw_cacheman_purge_post', $post_id );
