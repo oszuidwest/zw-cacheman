@@ -150,7 +150,7 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Purge a post's own URLs now and queue the pages that list it
+	 * Purge high-priority items for a post now and queue low-priority items
 	 *
 	 * @param \WP_Post $post Post object.
 	 */
