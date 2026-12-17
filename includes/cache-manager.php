@@ -59,6 +59,9 @@ readonly class CachemanManager {
 		add_action( 'wp_after_insert_post', $this->handle_post_saved( ... ), 10, 4 );
 		add_action( 'deleted_term_relationships', $this->remember_removed_terms( ... ), 10, 2 );
 
+		// Lets other code purge a published post whose page changed without a save.
+		add_action( 'zw_cacheman_purge_post', $this->handle_purge_request( ... ) );
+
 		// Hook into post deletion.
 		add_action( 'before_delete_post', $this->handle_post_deletion( ... ), 10, 2 );
 
@@ -129,21 +132,43 @@ readonly class CachemanManager {
 
 		// Only process on publish/unpublish.
 		if ( 'publish' === $new_status || 'publish' === $old_status ) {
-			// High priority purge items to process immediately.
-			$this->purge_now_or_queue(
-				$this->url_delver->get_high_priority_purge_items( $post ),
-				'high priority purge items for post ID ' . $post->ID
-			);
+			$this->purge_post( $post );
+		}
+	}
 
-			// Queue low priority items for later processing.
-			$low_priority_items = $this->url_delver->get_low_priority_purge_items( $post, $this->take_removed_terms( $post->ID ) );
+	/**
+	 * Handle the zw_cacheman_purge_post action
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public function handle_purge_request( int $post_id ): void {
+		// get_post( 0 ) would return the global post.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( $post && 'publish' === $post->post_status ) {
+			$this->purge_post( $post );
+		}
+	}
 
-			if ( ! empty( $low_priority_items ) ) {
-				$this->logger->debug( 'Manager', 'Queueing ' . count( $low_priority_items ) . ' low priority purge items for post ID ' . $post->ID );
-				$this->queue_purge_items( $low_priority_items );
-			} else {
-				$this->logger->debug( 'Manager', 'No low priority purge items found for post ID ' . $post->ID );
-			}
+	/**
+	 * Purge high-priority items for a post now and queue low-priority items
+	 *
+	 * @param \WP_Post $post Post object.
+	 */
+	private function purge_post( \WP_Post $post ): void {
+		// High priority purge items to process immediately.
+		$this->purge_now_or_queue(
+			$this->url_delver->get_high_priority_purge_items( $post ),
+			'high priority purge items for post ID ' . $post->ID
+		);
+
+		// Queue low priority items for later processing.
+		$low_priority_items = $this->url_delver->get_low_priority_purge_items( $post, $this->take_removed_terms( $post->ID ) );
+
+		if ( ! empty( $low_priority_items ) ) {
+			$this->logger->debug( 'Manager', 'Queueing ' . count( $low_priority_items ) . ' low priority purge items for post ID ' . $post->ID );
+			$this->queue_purge_items( $low_priority_items );
+		} else {
+			$this->logger->debug( 'Manager', 'No low priority purge items found for post ID ' . $post->ID );
 		}
 	}
 

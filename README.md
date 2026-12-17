@@ -237,7 +237,14 @@ After sending one warming request, identify the actual server egress IP and bloc
 
 Replace the example IP and token with the server's dedicated static egress IP and configured token. Keep match logging enabled and skip only the specific managed rule that caused the false positive, or only Super Bot Fight Mode when applicable. Do not skip all custom rules, all managed rules, or rate limiting. Do not use an IP-based exception with a shared or dynamic egress IP. Cloudflare Bot Fight Mode cannot be skipped with a custom WAF rule.
 
-## Developer Filters
+## Developer Hooks
+
+### `zw_cacheman_purge_post`
+Purge a published post with the same rules as saving it. Use it when its page changes without a save, for example when a background job attaches media.
+
+```php
+do_action( 'zw_cacheman_purge_post', $post_id );
+```
 
 ### `zw_cacheman_sitemap_provider`
 Replace or disable the sitemap provider. The plugin auto-detects Yoast SEO; return your own `CachemanSitemapProvider` implementation to support another SEO plugin, or `null` to disable sitemap purging entirely.
