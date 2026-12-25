@@ -31,33 +31,6 @@ readonly class CachemanUrlDelver {
 	}
 
 	/**
-	 * Get the public URL of a post. For a trashed post, this is the URL it had before.
-	 *
-	 * @param \WP_Post $post Post object.
-	 * @return string|false The URL, or false when there is none.
-	 */
-	private function get_post_url( \WP_Post $post ): string|false {
-		if ( 'trash' !== $post->post_status ) {
-			return get_permalink( $post );
-		}
-
-		$this->logger->debug( 'URL Delver', 'Working with trashed post ' . $post->ID . ', will try to resurrect original permalink' );
-
-		// A draft that never had a slug is trashed as "__trashed". Its URL would be that of the whole section or site.
-		$clean_slug = preg_replace( '/__trashed(-\d+)?$/', '', $post->post_name );
-		if ( '' === $clean_slug || $clean_slug === $post->post_name ) {
-			return false;
-		}
-
-		// Simulate non-trashed post for permalink generation.
-		$resurrected_post              = clone $post;
-		$resurrected_post->post_name   = $clean_slug;
-		$resurrected_post->post_status = 'publish';
-
-		return get_permalink( $resurrected_post );
-	}
-
-	/**
 	 * Get high priority purge items for a post
 	 *
 	 * @param \WP_Post $post Post object.
@@ -66,7 +39,7 @@ readonly class CachemanUrlDelver {
 	public function get_high_priority_purge_items( \WP_Post $post ): array {
 		$urls = [];
 
-		$post_url = $this->get_post_url( $post );
+		$post_url = get_permalink( $post );
 		if ( $post_url ) {
 			$urls[] = [
 				'url'  => $post_url,
@@ -145,7 +118,7 @@ readonly class CachemanUrlDelver {
 
 		// The post as prefix, to catch its comments feed and query string variants such as ?utm_source= and ?fbclid= links.
 		// Internal types such as menu items have no page, but do get a permalink.
-		$post_url = is_post_type_viewable( $post->post_type ) ? $this->get_post_url( $post ) : false;
+		$post_url = is_post_type_viewable( $post->post_type ) ? get_permalink( $post ) : false;
 		if ( $post_url ) {
 			$urls[] = [
 				'url'  => $post_url,

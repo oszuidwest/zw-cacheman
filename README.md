@@ -102,21 +102,13 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch the comments feed and links like `?utm_source=newsletter` and `?fbclid=...`)
    - Needs pretty permalinks. Cloudflare matches prefixes as "starts with", so the prefix of a page `/tv/` also clears its child pages and `/tv-guide/`
 
-### Post Deletion Handling
+### Unpublishing, Moving and Deleting Posts
 
-When a post is deleted or moved to trash, the plugin handles cache purging intelligently:
+When a published post is unpublished or moved to the trash, its old URL is purged like that of any changed post: the exact URL immediately, the URL prefix from the queue. When a new slug or parent page changes the URL, both the old and the new URL are purged.
 
-   - Identifies if a post has a trashed status
-   - Attempts to reconstruct the original permalink by removing "__trashed" suffix
-   - Purges the post's permalink from cache
-   - Purges related feeds and archives
-   - Cleans up any API endpoints related to the deleted post
+Permanently deleting a published post purges all related URLs immediately, including feeds, archives and API endpoints. Emptying the trash, or permanently deleting a post that is not published, purges nothing.
 
-This ensures that when content is removed (whether temporarily or permanently), the cache is properly updated to reflect these changes.
-
-### Unpublishing and New URLs
-
-When a published post goes back to draft, or gets a new slug or parent page, its old URL is purged like that of any changed post: the exact URL immediately, the URL prefix from the queue.
+If your permalink structure contains `%category%`, the old URL stays cached after a change of category. WordPress has already saved the new category when the plugin builds the purge list.
 
 ### Taxonomy Term Updates
 
