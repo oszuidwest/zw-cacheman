@@ -133,24 +133,23 @@ readonly class CachemanUrlHelper {
 			return false;
 		}
 
-		// The home URL as prefix would purge the whole site.
-		if ( untrailingslashit( $url ) === untrailingslashit( home_url() ) ) {
-			$this->logger->debug( 'URL Helper', 'Home URL is invalid for prefix: ' . $url );
-			return false;
-		}
-
 		$parsed = wp_parse_url( $url );
 		if ( empty( $parsed['host'] ) ) {
 			$this->logger->debug( 'URL Helper', 'Missing host in URL: ' . $url );
 			return false;
 		}
 
-		// Format: "www.example.com/path" (no protocol).
-		// If path is empty, use root path.
-		$path = ! empty( $parsed['path'] ) ? $parsed['path'] : '/';
+		// Format: "www.example.com/path" (no protocol, no trailing slash).
+		$prefix = $parsed['host'] . rtrim( $parsed['path'] ?? '', '/' );
 
-		// Return without trailing slash for prefixes.
-		return $parsed['host'] . rtrim( $path, '/' );
+		// Cloudflare matches "starts with", so a prefix that covers the home URL would purge the whole site.
+		$home = wp_parse_url( home_url() );
+		if ( str_starts_with( ( $home['host'] ?? '' ) . ( $home['path'] ?? '' ), $prefix ) ) {
+			$this->logger->debug( 'URL Helper', 'Prefix covers the home URL: ' . $url );
+			return false;
+		}
+
+		return $prefix;
 	}
 
 	/**
