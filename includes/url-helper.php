@@ -133,6 +133,12 @@ readonly class CachemanUrlHelper {
 			return false;
 		}
 
+		// The home URL as prefix would purge the whole site.
+		if ( untrailingslashit( $url ) === untrailingslashit( home_url() ) ) {
+			$this->logger->debug( 'URL Helper', 'Home URL is invalid for prefix: ' . $url );
+			return false;
+		}
+
 		$parsed = wp_parse_url( $url );
 		if ( empty( $parsed['host'] ) ) {
 			$this->logger->debug( 'URL Helper', 'Missing host in URL: ' . $url );

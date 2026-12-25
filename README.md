@@ -98,9 +98,8 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
-7. **The article with a query string**:
-   - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch links like `?utm_source=newsletter` and `?fbclid=...`)
-   - Not for pages and other hierarchical post types, because the prefix of a page also covers its child pages
+7. **Everything under the article permalink**:
+   - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch the comments feed and links like `?utm_source=newsletter` and `?fbclid=...`)
 
 ### Post Deletion Handling
 
@@ -194,7 +193,7 @@ Configure the plugin under Settings → ZuidWest Cache:
 Cache warming is event-driven and does not crawl the whole site. After a successful Cloudflare purge, the warmer queues every purge item of type `File` except URLs under the WordPress REST API path. This includes exact URLs such as:
 
 - Post and page permalinks, the home page, and archive landing pages when they are also emitted as a `File` purge
-- Site, post-comment, term, and author feeds
+- Site, term, and author feeds
 - Exact sitemap URLs such as `sitemap_index.xml` and the first page of a post-type, taxonomy, author, news, or video sitemap
 - Eligible copies of these URLs for any configured extra domains
 
@@ -285,6 +284,9 @@ The plugin only purges base REST API URLs without query parameters. URLs like `/
 The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) but not combined feeds with comma-separated terms (e.g., `/regio/roosendaal,bergen-op-zoom/feed/`).
 
 **Solution**: Configure Cloudflare Cache Rules to handle these URL patterns appropriately.
+
+### Homepage with a Query String
+Copies of the homepage such as `/?utm_source=newsletter` are not purged. The prefix of the homepage is the whole site.
 
 ## Troubleshooting
 

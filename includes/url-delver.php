@@ -43,9 +43,9 @@ readonly class CachemanUrlDelver {
 
 		$this->logger->debug( 'URL Delver', 'Working with trashed post ' . $post->ID . ', will try to resurrect original permalink' );
 
-		// Without the trashed suffix, the original slug is unknown.
-		$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
-		if ( $clean_slug === $post->post_name ) {
+		// A draft that never had a slug is trashed as "__trashed". Its URL would be that of the whole section or site.
+		$clean_slug = preg_replace( '/__trashed(-\d+)?$/', '', $post->post_name );
+		if ( ! $clean_slug || $clean_slug === $post->post_name ) {
 			return false;
 		}
 
@@ -143,9 +143,9 @@ readonly class CachemanUrlDelver {
 			}
 		}
 
-		// The post as prefix, to catch query string variants such as ?utm_source= and ?fbclid= links. Not for hierarchical
-		// types: the prefix of a page covers its child pages, and that of a static front page covers the whole site.
-		$post_url = is_post_type_hierarchical( $post->post_type ) ? false : $this->get_post_url( $post );
+		// The post as prefix, to catch its comments feed and query string variants such as ?utm_source= and ?fbclid= links.
+		// Internal types such as menu items have no page, but do get a permalink.
+		$post_url = is_post_type_viewable( $post->post_type ) ? $this->get_post_url( $post ) : false;
 		if ( $post_url ) {
 			$urls[] = [
 				'url'  => $post_url,
@@ -158,14 +158,6 @@ readonly class CachemanUrlDelver {
 			'url'  => get_feed_link(),
 			'type' => PurgeType::File,
 		];
-
-		$post_feed_link = get_post_comments_feed_link( $post->ID );
-		if ( $post_feed_link ) {
-			$urls[] = [
-				'url'  => $post_feed_link,
-				'type' => PurgeType::File,
-			];
-		}
 
 		// Taxonomy URLs.
 		$taxonomies = get_object_taxonomies( $post->post_type );
