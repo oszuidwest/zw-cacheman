@@ -130,8 +130,12 @@ readonly class CachemanManager {
 
 		$this->logger->debug( 'Manager', 'Post ' . $post->ID . ' (' . $post->post_title . ') status changed from ' . $old_status . ' to ' . $new_status );
 
-		// Only process on publish/unpublish.
-		if ( 'publish' === $new_status || 'publish' === $old_status ) {
+		// The old version has the URL visitors know, also after unpublishing or a new slug.
+		if ( $post_before && 'publish' === $old_status && ( 'publish' !== $new_status || get_permalink( $post_before ) !== get_permalink( $post ) ) ) {
+			$this->purge_post( $post_before );
+		}
+
+		if ( 'publish' === $new_status ) {
 			$this->purge_post( $post );
 		}
 	}

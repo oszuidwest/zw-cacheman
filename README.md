@@ -114,6 +114,10 @@ When a post is deleted or moved to trash, the plugin handles cache purging intel
 
 This ensures that when content is removed (whether temporarily or permanently), the cache is properly updated to reflect these changes.
 
+### Unpublishing and New URLs
+
+When a published post goes back to draft, or gets a new slug or parent page, its old URL is purged like that of any changed post: the exact URL immediately, the URL prefix from the queue.
+
 ### Taxonomy Term Updates
 
 When a taxonomy term is created, edited, or deleted, the plugin performs similar intelligent cache purging. For example, if you update a category called "Sports":
