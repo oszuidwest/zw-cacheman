@@ -100,6 +100,7 @@ Simultaneously, the plugin queues these related URLs for batch processing:
 
 7. **Everything under the article permalink**:
    - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch the comments feed and links like `?utm_source=newsletter` and `?fbclid=...`)
+   - Needs pretty permalinks. Cloudflare matches prefixes as "starts with", so the prefix of a page `/tv/` also clears its child pages and `/tv-guide/`
 
 ### Post Deletion Handling
 
