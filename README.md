@@ -98,6 +98,10 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
+7. **The article with a query string**:
+   - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch links like `?utm_source=newsletter` and `?fbclid=...`)
+   - Not for pages and other hierarchical post types, because the prefix of a page also covers its child pages
+
 ### Post Deletion Handling
 
 When a post is deleted or moved to trash, the plugin handles cache purging intelligently:

@@ -31,6 +31,33 @@ readonly class CachemanUrlDelver {
 	}
 
 	/**
+	 * Get the public URL of a post. For a trashed post, this is the URL it had before.
+	 *
+	 * @param \WP_Post $post Post object.
+	 * @return string|false The URL, or false when there is none.
+	 */
+	private function get_post_url( \WP_Post $post ): string|false {
+		if ( 'trash' !== $post->post_status ) {
+			return get_permalink( $post->ID );
+		}
+
+		$this->logger->debug( 'URL Delver', 'Working with trashed post ' . $post->ID . ', will try to resurrect original permalink' );
+
+		// Without the trashed suffix, the original slug is unknown.
+		$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
+		if ( $clean_slug === $post->post_name ) {
+			return false;
+		}
+
+		// Simulate non-trashed post for permalink generation.
+		$resurrected_post              = clone $post;
+		$resurrected_post->post_name   = $clean_slug;
+		$resurrected_post->post_status = 'publish';
+
+		return get_permalink( $resurrected_post );
+	}
+
+	/**
 	 * Get high priority purge items for a post
 	 *
 	 * @param \WP_Post $post Post object.
@@ -38,38 +65,13 @@ readonly class CachemanUrlDelver {
 	 */
 	public function get_high_priority_purge_items( \WP_Post $post ): array {
 		$urls = [];
-		// Log if we're working with a trashed post.
-		if ( 'trash' === $post->post_status ) {
-			$this->logger->debug( 'URL Delver', 'Working with tashed post ' . $post->ID . ', will try to resurrect original permalink' );
 
-			// For trashed posts, skip current permalink and go straight to recovery.
-			$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
-
-			// Only proceed if we actually have a trashed suffix.
-			if ( $clean_slug !== $post->post_name ) {
-				// Simulate non-trashed post for permalink generation.
-				$resurrected_post              = clone $post;
-				$resurrected_post->post_name   = $clean_slug;
-				$resurrected_post->post_status = 'publish';
-
-				// Get clean permalink.
-				$clean_permalink = get_permalink( $resurrected_post );
-				if ( $clean_permalink ) {
-					$urls[] = [
-						'url'  => $clean_permalink,
-						'type' => PurgeType::File,
-					];
-				}
-			}
-		} else {
-			// Only add the current permalink for non-trashed posts.
-			$permalink = get_permalink( $post->ID );
-			if ( $permalink ) {
-				$urls[] = [
-					'url'  => $permalink,
-					'type' => PurgeType::File,
-				];
-			}
+		$post_url = $this->get_post_url( $post );
+		if ( $post_url ) {
+			$urls[] = [
+				'url'  => $post_url,
+				'type' => PurgeType::File,
+			];
 		}
 
 		// Home URL.
@@ -139,6 +141,16 @@ readonly class CachemanUrlDelver {
 					'type' => PurgeType::Prefix,
 				];
 			}
+		}
+
+		// The post as prefix, to catch query string variants such as ?utm_source= and ?fbclid= links. Not for hierarchical
+		// types: the prefix of a page covers its child pages, and that of a static front page covers the whole site.
+		$post_url = is_post_type_hierarchical( $post->post_type ) ? false : $this->get_post_url( $post );
+		if ( $post_url ) {
+			$urls[] = [
+				'url'  => $post_url,
+				'type' => PurgeType::Prefix,
+			];
 		}
 
 		// Feed URLs.
