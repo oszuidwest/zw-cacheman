@@ -38,7 +38,7 @@ readonly class CachemanUrlDelver {
 	 */
 	private function get_post_url( \WP_Post $post ): string|false {
 		if ( 'trash' !== $post->post_status ) {
-			return get_permalink( $post->ID );
+			return get_permalink( $post );
 		}
 
 		$this->logger->debug( 'URL Delver', 'Working with trashed post ' . $post->ID . ', will try to resurrect original permalink' );
