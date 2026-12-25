@@ -45,7 +45,7 @@ readonly class CachemanUrlDelver {
 
 		// A draft that never had a slug is trashed as "__trashed". Its URL would be that of the whole section or site.
 		$clean_slug = preg_replace( '/__trashed(-\d+)?$/', '', $post->post_name );
-		if ( ! $clean_slug || $clean_slug === $post->post_name ) {
+		if ( '' === $clean_slug || $clean_slug === $post->post_name ) {
 			return false;
 		}
 
