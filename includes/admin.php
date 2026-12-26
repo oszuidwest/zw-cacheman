@@ -390,7 +390,7 @@ readonly class CachemanAdmin {
 		}
 
 		$settings    = get_option( ZW_CACHEMAN_SETTINGS, self::DEFAULT_SETTINGS );
-		$queue       = get_option( ZW_CACHEMAN_QUEUE, [] );
+		$queue       = $this->manager->get_purge_queue();
 		$queue_count = count( $queue );
 		$next_run    = wp_next_scheduled( ZW_CACHEMAN_CRON_HOOK );
 

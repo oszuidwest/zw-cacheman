@@ -114,6 +114,7 @@ function zw_cacheman_uninstall() {
 	// Clean up all plugin data.
 	delete_option( ZW_CACHEMAN_SETTINGS );
 	delete_option( ZW_CACHEMAN_QUEUE );
+	delete_option( 'zw_cacheman_queue_lock' );
 	delete_option( ZW_CACHEMAN_WARM_QUEUE );
 	delete_transient( ZW_CACHEMAN_WARM_QUEUE_OVERFLOW );
 

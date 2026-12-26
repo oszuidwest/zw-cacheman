@@ -321,6 +321,25 @@ readonly class CachemanManager {
 	}
 
 	/**
+	 * Read the purge queue from the database.
+	 *
+	 * Not with get_option(), because a persistent object cache can hold an older queue.
+	 *
+	 * @return array<array{type: PurgeType, url: string, id?: string}> The queued items.
+	 */
+	public function get_purge_queue(): array {
+		global $wpdb;
+
+		$queue = maybe_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, ZW_CACHEMAN_QUEUE )
+			)
+		);
+
+		return is_array( $queue ) ? $queue : [];
+	}
+
+	/**
 	 * Change the purge queue without losing changes made by other requests.
 	 *
 	 * The new queue is only stored if the old one is still in the database.
@@ -415,7 +434,7 @@ readonly class CachemanManager {
 	 * Purge a batch of queued items.
 	 */
 	private function process_purge_queue(): void {
-		$queue = get_option( ZW_CACHEMAN_QUEUE, [] );
+		$queue = $this->get_purge_queue();
 		if ( empty( $queue ) ) {
 			$this->logger->debug( 'Manager', 'Queue is empty. Nothing to process.' );
 			return;
