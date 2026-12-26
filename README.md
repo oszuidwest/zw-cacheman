@@ -158,7 +158,7 @@ When a taxonomy term is created, edited, or deleted, the plugin performs similar
 2. Every minute, WP-Cron triggers the queue processing
 3. The plugin takes a batch (default 30 URLs) from the front of the queue
 4. It sends these URLs to Cloudflare's API for purging
-5. If successful, these URLs are removed from the queue. URLs that fail move to the back and are tried again
+5. URLs from a successful request are removed from the queue. URLs from a failed request move to the back and are tried again
 6. The process continues until the queue is empty
 
 ### The Benefit of URL Prefix Purging
