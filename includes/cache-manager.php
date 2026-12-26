@@ -431,9 +431,8 @@ readonly class CachemanManager {
 
 		// Take a batch of items from the head of the queue.
 		$items_to_process = array_slice( $queue, 0, $batch_size );
-		$remaining_count  = count( $queue ) - count( $items_to_process );
 
-		$this->logger->debug( 'Manager', 'Processing ' . count( $items_to_process ) . ' items (' . $remaining_count . ' remaining)' );
+		$this->logger->debug( 'Manager', 'Processing ' . count( $items_to_process ) . ' queued items' );
 
 		$failed_items = $this->purge_items( $items_to_process );
 
