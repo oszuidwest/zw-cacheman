@@ -278,6 +278,11 @@ The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) bu
 
 **Solution**: Configure Cloudflare Cache Rules to handle these URL patterns appropriately.
 
+### Posts and the Homepage with a Query String
+By default, Cloudflare caches a URL with a query string, such as `?utm_source=newsletter`, as a separate copy. For posts and the homepage, the plugin purges only the URL without a query string.
+
+**Solution**: Remove tracking parameters with a Cloudflare URL Rewrite Rule that uses `remove_query_args()`, so these links share one copy.
+
 ## Troubleshooting
 
 - **Connection Issues**: Test connection on settings page, verify API credentials
