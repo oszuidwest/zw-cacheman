@@ -562,23 +562,19 @@ readonly class CachemanManager {
 
 		$lock_value = $this->acquire_purge_queue_lock();
 		if ( null === $lock_value ) {
-			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; purged items will retry next run.' );
+			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; queue was not updated.' );
 			return;
 		}
 
 		try {
 			// Drop what was purged and move what failed to the tail, so it cannot
-			// block the items behind it.
-			$next_queue = [];
-			$retry      = [];
-			foreach ( self::get_current_purge_queue() as $item ) {
-				if ( in_array( $item, $failed_items, true ) ) {
-					$retry[] = $item;
-				} elseif ( ! in_array( $item, $items_to_process, true ) ) {
-					$next_queue[] = $item;
-				}
-			}
-			$next_queue = array_merge( $next_queue, $retry );
+			// block the items behind it. An admin may have cleared the queue during
+			// the purge, so only keep failed items that are still queued.
+			$current_queue = self::get_current_purge_queue();
+			$next_queue    = array_merge(
+				array_filter( $current_queue, static fn ( array $item ): bool => ! in_array( $item, $items_to_process, true ) ),
+				array_filter( $current_queue, static fn ( array $item ): bool => in_array( $item, $failed_items, true ) )
+			);
 
 			update_option( ZW_CACHEMAN_QUEUE, $next_queue, false );
 		} finally {
