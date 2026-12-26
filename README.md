@@ -98,13 +98,9 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
-7. **Everything under the article permalink**:
-   - `sportsgazette.com/local-sports-team-wins-championship` (as URL prefix, to catch the comments feed and links like `?utm_source=newsletter` and `?fbclid=...`)
-   - Needs pretty permalinks. Cloudflare matches prefixes as "starts with", so the prefix of a page `/tv/` also clears its child pages and `/tv-guide/`
-
 ### Unpublishing, Moving and Deleting Posts
 
-When a published post is unpublished or moved to the trash, its old URL is purged like that of any changed post: the exact URL immediately, the URL prefix from the queue. When a new slug or parent page changes the URL, both the old and the new URL are purged.
+When a published post is unpublished or moved to the trash, its old URL is purged immediately, like that of any changed post. When a new slug or parent page changes the URL, both the old and the new URL are purged.
 
 Permanently deleting a published post purges all related URLs immediately, including feeds, archives and API endpoints. Emptying the trash, or permanently deleting a post that is not published, purges nothing.
 
@@ -190,7 +186,7 @@ Configure the plugin under Settings → ZuidWest Cache:
 Cache warming is event-driven and does not crawl the whole site. After a successful Cloudflare purge, the warmer queues every purge item of type `File` except URLs under the WordPress REST API path. This includes exact URLs such as:
 
 - Post and page permalinks, the home page, and archive landing pages when they are also emitted as a `File` purge
-- Site, term, and author feeds
+- Site, post-comment, term, and author feeds
 - Exact sitemap URLs such as `sitemap_index.xml` and the first page of a post-type, taxonomy, author, news, or video sitemap
 - Eligible copies of these URLs for any configured extra domains
 
@@ -281,9 +277,6 @@ The plugin only purges base REST API URLs without query parameters. URLs like `/
 The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) but not combined feeds with comma-separated terms (e.g., `/regio/roosendaal,bergen-op-zoom/feed/`).
 
 **Solution**: Configure Cloudflare Cache Rules to handle these URL patterns appropriately.
-
-### Homepage with a Query String
-Copies of the homepage such as `/?utm_source=newsletter` are not purged. The prefix of the homepage is the whole site.
 
 ## Troubleshooting
 

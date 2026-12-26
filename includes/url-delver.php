@@ -116,21 +116,19 @@ readonly class CachemanUrlDelver {
 			}
 		}
 
-		// The post as prefix, to catch its comments feed and query string variants such as ?utm_source= and ?fbclid= links.
-		// Internal types such as menu items have no page, but do get a permalink.
-		$post_url = is_post_type_viewable( $post->post_type ) ? get_permalink( $post ) : false;
-		if ( $post_url ) {
-			$urls[] = [
-				'url'  => $post_url,
-				'type' => PurgeType::Prefix,
-			];
-		}
-
 		// Feed URLs.
 		$urls[] = [
 			'url'  => get_feed_link(),
 			'type' => PurgeType::File,
 		];
+
+		$post_feed_link = get_post_comments_feed_link( $post->ID );
+		if ( $post_feed_link ) {
+			$urls[] = [
+				'url'  => $post_feed_link,
+				'type' => PurgeType::File,
+			];
+		}
 
 		// Taxonomy URLs.
 		$taxonomies = get_object_taxonomies( $post->post_type );

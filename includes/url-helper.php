@@ -139,17 +139,12 @@ readonly class CachemanUrlHelper {
 			return false;
 		}
 
-		// Format: "www.example.com/path" (no protocol, no trailing slash).
-		$prefix = $parsed['host'] . rtrim( $parsed['path'] ?? '', '/' );
+		// Format: "www.example.com/path" (no protocol).
+		// If path is empty, use root path.
+		$path = ! empty( $parsed['path'] ) ? $parsed['path'] : '/';
 
-		// Cloudflare matches "starts with", so a prefix that covers the home URL would purge the whole site.
-		$home = wp_parse_url( home_url() );
-		if ( str_starts_with( ( $home['host'] ?? '' ) . ( $home['path'] ?? '' ), $prefix ) ) {
-			$this->logger->debug( 'URL Helper', 'Prefix covers the home URL: ' . $url );
-			return false;
-		}
-
-		return $prefix;
+		// Return without trailing slash for prefixes.
+		return $parsed['host'] . rtrim( $path, '/' );
 	}
 
 	/**
