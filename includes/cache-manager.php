@@ -17,14 +17,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 readonly class CachemanManager {
 
 	/**
-	 * Maximum time spent waiting to mutate the purge queue.
+	 * How often to try to store a change to the purge queue. A try fails when
+	 * another request stored a change in the meantime.
 	 */
-	private const float QUEUE_LOCK_WAIT_SECONDS = 31.0;
-
-	/**
-	 * Time after which an abandoned purge queue lock may be taken over.
-	 */
-	private const float QUEUE_LOCK_TTL_SECONDS = 30.0;
+	private const int QUEUE_WRITE_ATTEMPTS = 50;
 
 	/**
 	 * Term taxonomy IDs removed from each post during this request.
@@ -336,131 +332,59 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Invalidate the non-autoloaded purge queue cache.
-	 */
-	private static function invalidate_purge_queue_cache(): void {
-		wp_cache_delete( ZW_CACHEMAN_QUEUE, 'options' );
-
-		$notoptions = wp_cache_get( 'notoptions', 'options' );
-		if ( is_array( $notoptions ) && isset( $notoptions[ ZW_CACHEMAN_QUEUE ] ) ) {
-			unset( $notoptions[ ZW_CACHEMAN_QUEUE ] );
-			wp_cache_set( 'notoptions', $notoptions, 'options' );
-		}
-	}
-
-	/**
-	 * Read the current purge queue, bypassing any request-local snapshot.
+	 * Change the purge queue without losing changes made by other requests.
 	 *
-	 * @return array<array{type: PurgeType, url: string, id?: string}>
-	 */
-	private static function get_current_purge_queue(): array {
-		self::invalidate_purge_queue_cache();
-		$queue = get_option( ZW_CACHEMAN_QUEUE, [] );
-
-		return is_array( $queue ) ? $queue : [];
-	}
-
-	/**
-	 * Acquire the shared purge queue mutation lock.
+	 * The new queue is only stored if the old one is still in the database.
+	 * If not, another request was first and the change is made to its queue.
 	 *
-	 * An INSERT IGNORE provides the atomic insert. The conditional database
-	 * update only recovers locks abandoned by a terminated request.
-	 *
-	 * @return string|null The owned lock value, or null when acquisition timed out.
+	 * @param \Closure $change Gets the current queue and returns the new one. Can run more than once.
+	 * @return array<array{type: PurgeType, url: string, id?: string}>|null The stored queue, or null when it could not be stored.
 	 */
-	private function acquire_purge_queue_lock(): ?string {
+	private function change_purge_queue( \Closure $change ): ?array {
 		global $wpdb;
 
-		$deadline    = microtime( true ) + self::QUEUE_LOCK_WAIT_SECONDS;
-		$lock_id     = wp_generate_uuid4();
-		$retry_delay = 10_000;
-
-		do {
-			$lock_value = sprintf(
-				'%.6F:%s',
-				microtime( true ) + self::QUEUE_LOCK_TTL_SECONDS,
-				$lock_id
+		for ( $attempt = 0; $attempt < self::QUEUE_WRITE_ATTEMPTS; $attempt++ ) {
+			$old_value = $wpdb->get_var(
+				$wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, ZW_CACHEMAN_QUEUE )
 			);
 
-			$inserted = $wpdb->query(
-				$wpdb->prepare(
-					'INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s)',
-					$wpdb->options,
-					ZW_CACHEMAN_QUEUE_LOCK,
-					$lock_value,
-					'off'
-				)
-			);
-
-			if ( 1 === $inserted ) {
-				return $lock_value;
-			}
-
-			$stored_lock = $wpdb->get_var(
-				$wpdb->prepare(
-					'SELECT option_value FROM %i WHERE option_name = %s',
-					$wpdb->options,
-					ZW_CACHEMAN_QUEUE_LOCK
-				)
-			);
-
-			if ( is_string( $stored_lock ) ) {
-				$expires_at = (float) strstr( $stored_lock, ':', true );
-				if ( $expires_at <= microtime( true ) ) {
-					$updated = $wpdb->update(
+			if ( null === $old_value ) {
+				$old_value = maybe_serialize( [] );
+				$wpdb->query(
+					$wpdb->prepare(
+						'INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s)',
 						$wpdb->options,
-						[ 'option_value' => $lock_value ],
-						[
-							'option_name'  => ZW_CACHEMAN_QUEUE_LOCK,
-							'option_value' => $stored_lock,
-						],
-						[ '%s' ],
-						[ '%s', '%s' ]
-					);
-
-					if ( 1 === $updated ) {
-						return $lock_value;
-					}
-				}
+						ZW_CACHEMAN_QUEUE,
+						$old_value,
+						'off'
+					)
+				);
 			}
 
-			usleep( $retry_delay );
-			$retry_delay = min( $retry_delay * 2, 100_000 );
-		} while ( microtime( true ) < $deadline );
+			$old_queue = maybe_unserialize( $old_value );
+			$new_queue = $change( is_array( $old_queue ) ? $old_queue : [] );
+			$new_value = maybe_serialize( $new_queue );
+
+			if ( $new_value === $old_value || $wpdb->update(
+				$wpdb->options,
+				[ 'option_value' => $new_value ],
+				[
+					'option_name'  => ZW_CACHEMAN_QUEUE,
+					'option_value' => $old_value,
+				]
+			) ) {
+				wp_cache_delete_multiple( [ ZW_CACHEMAN_QUEUE, 'notoptions' ], 'options' );
+				return $new_queue;
+			}
+		}
+
+		$this->logger->error( 'Manager', 'Could not store the purge queue.' );
 
 		return null;
 	}
 
 	/**
-	 * Release the purge queue mutation lock when it is still owned.
-	 *
-	 * @param string $lock_value Value returned by acquire_purge_queue_lock().
-	 */
-	private function release_purge_queue_lock( string $lock_value ): void {
-		global $wpdb;
-
-		$deleted = $wpdb->delete(
-			$wpdb->options,
-			[
-				'option_name'  => ZW_CACHEMAN_QUEUE_LOCK,
-				'option_value' => $lock_value,
-			],
-			[ '%s', '%s' ]
-		);
-
-		if ( 1 === $deleted ) {
-			return;
-		}
-
-		$this->logger->error( 'Manager', 'Purge queue mutation lock expired before it could be released.' );
-	}
-
-	/**
 	 * Queue purge items for later processing.
-	 *
-	 * Every queue read-modify-write operation uses the same short-lived lock,
-	 * preventing producers, consumers, and admin clears from overwriting each
-	 * other's changes.
 	 *
 	 * @param array<array{type: PurgeType, url: string}> $purge_items Items to add to the queue.
 	 */
@@ -469,52 +393,33 @@ readonly class CachemanManager {
 			return;
 		}
 
-		$lock_value = $this->acquire_purge_queue_lock();
-		if ( null === $lock_value ) {
-			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; items were not queued.' );
-			return;
-		}
-
-		try {
-			$existing_items = self::get_current_purge_queue();
-
-			// Keep one item per URL and type. The new ID stops a worker that is
-			// purging the old item from removing the new one.
-			$id           = wp_generate_uuid4();
-			$new_items    = array_map( static fn ( array $item ): array => array_merge( $item, [ 'id' => $id ] ), $purge_items );
-			$items_by_key = [];
-			foreach ( array_merge( $existing_items, $new_items ) as $item ) {
-				$items_by_key[ self::item_key( $item ) ] = $item;
+		// Keep one item per URL and type. The new ID stops a worker that is
+		// purging the old item from removing the new one.
+		$id        = wp_generate_uuid4();
+		$new_items = array_map( static fn ( array $item ): array => array_merge( $item, [ 'id' => $id ] ), $purge_items );
+		$queue     = $this->change_purge_queue(
+			static function ( array $queue ) use ( $new_items ): array {
+				$items_by_key = [];
+				foreach ( array_merge( $queue, $new_items ) as $item ) {
+					$items_by_key[ self::item_key( $item ) ] = $item;
+				}
+				return array_values( $items_by_key );
 			}
-			$all_items = array_values( $items_by_key );
+		);
 
-			$added_count = count( $all_items ) - count( $existing_items );
-			update_option( ZW_CACHEMAN_QUEUE, $all_items, false );
-		} finally {
-			$this->release_purge_queue_lock( $lock_value );
+		if ( null !== $queue ) {
+			$this->logger->debug( 'Manager', 'Queued ' . count( $new_items ) . ' purge items. Total in queue: ' . count( $queue ) );
 		}
-
-		$this->logger->debug( 'Manager', 'Added ' . $added_count . ' new purge items to queue. Total in queue: ' . count( $all_items ) );
 	}
 
 	/**
-	 * Clear the purge queue while holding the shared mutation lock.
+	 * Clear the purge queue.
 	 *
-	 * @return int|null Number of removed items, or null when the lock timed out.
+	 * @return int Number of removed items.
 	 */
-	public function clear_purge_queue(): ?int {
-		$lock_value = $this->acquire_purge_queue_lock();
-		if ( null === $lock_value ) {
-			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; queue was not cleared.' );
-			return null;
-		}
-
-		try {
-			$queue_count = count( self::get_current_purge_queue() );
-			delete_option( ZW_CACHEMAN_QUEUE );
-		} finally {
-			$this->release_purge_queue_lock( $lock_value );
-		}
+	public function clear_purge_queue(): int {
+		$queue_count = count( get_option( ZW_CACHEMAN_QUEUE, [] ) );
+		delete_option( ZW_CACHEMAN_QUEUE );
 
 		return $queue_count;
 	}
@@ -523,8 +428,8 @@ readonly class CachemanManager {
 	 * Process the queue - called by WP-Cron.
 	 *
 	 * Network timeouts can make a pass outlive WordPress's cron lock, so
-	 * overlapping runs may purge the same batch. Queue mutations remain
-	 * serialized, and warming is best-effort.
+	 * overlapping runs may purge the same batch. That does no harm, and
+	 * warming is best-effort.
 	 */
 	public function process_queue(): void {
 		$this->process_purge_queue();
@@ -537,8 +442,8 @@ readonly class CachemanManager {
 	/**
 	 * Purge a batch of queued items.
 	 *
-	 * Re-read the queue after the Cloudflare calls and remove only successful
-	 * items under the mutation lock. This preserves concurrent enqueues.
+	 * The queue can change during the Cloudflare calls, so the result is
+	 * applied to the queue as it is afterwards.
 	 */
 	private function process_purge_queue(): void {
 		$queue = get_option( ZW_CACHEMAN_QUEUE, [] );
@@ -563,25 +468,17 @@ readonly class CachemanManager {
 
 		$failed_items = $this->purge_items( $items_to_process );
 
-		$lock_value = $this->acquire_purge_queue_lock();
-		if ( null === $lock_value ) {
-			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; queue was not updated.' );
+		// Drop what was purged and move what failed to the tail, so it cannot
+		// block the items behind it. An admin may have cleared the queue during
+		// the purge, so only keep failed items that are still queued.
+		$next_queue = $this->change_purge_queue(
+			static fn ( array $queue ): array => array_merge(
+				array_filter( $queue, static fn ( array $item ): bool => ! in_array( $item, $items_to_process, true ) ),
+				array_filter( $queue, static fn ( array $item ): bool => in_array( $item, $failed_items, true ) )
+			)
+		);
+		if ( null === $next_queue ) {
 			return;
-		}
-
-		try {
-			// Drop what was purged and move what failed to the tail, so it cannot
-			// block the items behind it. An admin may have cleared the queue during
-			// the purge, so only keep failed items that are still queued.
-			$current_queue = self::get_current_purge_queue();
-			$next_queue    = array_merge(
-				array_filter( $current_queue, static fn ( array $item ): bool => ! in_array( $item, $items_to_process, true ) ),
-				array_filter( $current_queue, static fn ( array $item ): bool => in_array( $item, $failed_items, true ) )
-			);
-
-			update_option( ZW_CACHEMAN_QUEUE, $next_queue, false );
-		} finally {
-			$this->release_purge_queue_lock( $lock_value );
 		}
 
 		if ( empty( $failed_items ) ) {
