@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 readonly class CachemanManager {
 
 	/**
-	 * Maximum tries to store a queue change. 40 requests at once needed up to 34.
+	 * Maximum tries to store a queue change. 40 requests at once needed about 35.
 	 */
 	private const int QUEUE_WRITE_ATTEMPTS = 50;
 
