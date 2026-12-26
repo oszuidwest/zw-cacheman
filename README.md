@@ -98,13 +98,23 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
-### Unpublishing, Moving and Deleting Posts
+### Unpublishing and Moving Posts
 
-When a published post is unpublished or moved to the trash, its old URL is purged immediately, like that of any changed post. When a new slug or parent page changes the URL, both the old and the new URL are purged.
-
-Permanently deleting a published post purges all related URLs immediately, including feeds, archives and API endpoints. Emptying the trash, or permanently deleting a post that is not published, purges nothing.
+When a published post is unpublished or moved to the trash, its old URL is purged immediately. When a new slug or parent page changes the URL, both the old and the new URL are purged.
 
 If your permalink structure contains `%category%`, the old URL stays cached after a change of category. WordPress has already saved the new category when the plugin builds the purge list.
+
+### Post Deletion Handling
+
+When a post is permanently deleted, the plugin handles cache purging intelligently:
+
+   - Identifies if a post has a trashed status
+   - Attempts to reconstruct the original permalink by removing "__trashed" suffix
+   - Purges the post's permalink from cache
+   - Purges related feeds and archives
+   - Cleans up any API endpoints related to the deleted post
+
+This ensures that when content is removed (whether temporarily or permanently), the cache is properly updated to reflect these changes.
 
 ### Taxonomy Term Updates
 

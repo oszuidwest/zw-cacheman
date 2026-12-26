@@ -123,8 +123,8 @@ readonly class CachemanManager {
 		$new_status = $post->post_status;
 		$old_status = $post_before ? $post_before->post_status : 'new';
 
-		// Skip revisions, autosaves included.
-		if ( wp_is_post_revision( $post ) ) {
+		// Skip if autosave or revision.
+		if ( wp_is_post_autosave( $post ) || wp_is_post_revision( $post ) ) {
 			return;
 		}
 
@@ -213,8 +213,8 @@ readonly class CachemanManager {
 	 * @param \WP_Post $post    Post object.
 	 */
 	public function handle_post_deletion( int $post_id, \WP_Post $post ): void {
-		// Only a published post has a public URL. That of a trashed post was purged when it went to the trash.
-		if ( 'publish' !== $post->post_status ) {
+		// Skip if autosave or revision.
+		if ( wp_is_post_autosave( $post ) || wp_is_post_revision( $post ) ) {
 			return;
 		}
 

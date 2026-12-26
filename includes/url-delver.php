@@ -38,18 +38,43 @@ readonly class CachemanUrlDelver {
 	 */
 	public function get_high_priority_purge_items( \WP_Post $post ): array {
 		$urls = [];
+		// Log if we're working with a trashed post.
+		if ( 'trash' === $post->post_status ) {
+			$this->logger->debug( 'URL Delver', 'Working with tashed post ' . $post->ID . ', will try to resurrect original permalink' );
 
-		$post_url = get_permalink( $post );
-		if ( $post_url ) {
-			$urls[] = [
-				'url'  => $post_url,
-				'type' => PurgeType::File,
-			];
+			// For trashed posts, skip current permalink and go straight to recovery.
+			$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
+
+			// Only proceed if we actually have a trashed suffix.
+			if ( $clean_slug !== $post->post_name ) {
+				// Simulate non-trashed post for permalink generation.
+				$resurrected_post              = clone $post;
+				$resurrected_post->post_name   = $clean_slug;
+				$resurrected_post->post_status = 'publish';
+
+				// Get clean permalink.
+				$clean_permalink = get_permalink( $resurrected_post );
+				if ( $clean_permalink ) {
+					$urls[] = [
+						'url'  => $clean_permalink,
+						'type' => PurgeType::File,
+					];
+				}
+			}
+		} else {
+			// Only add the current permalink for non-trashed posts.
+			$permalink = get_permalink( $post );
+			if ( $permalink ) {
+				$urls[] = [
+					'url'  => $permalink,
+					'type' => PurgeType::File,
+				];
+			}
 		}
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 
@@ -259,7 +284,7 @@ readonly class CachemanUrlDelver {
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 
@@ -374,7 +399,7 @@ readonly class CachemanUrlDelver {
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 

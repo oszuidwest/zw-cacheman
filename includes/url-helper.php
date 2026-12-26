@@ -40,6 +40,8 @@ readonly class CachemanUrlHelper {
 	 * @return string|false Cleaned URL or false if invalid.
 	 */
 	public function clean_url( string $url, bool $add_trailing_slash = true ): string|false {
+		global $wp_rewrite;
+
 		// Check if URL is valid.
 		if ( empty( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- Debug logging.
@@ -68,8 +70,8 @@ readonly class CachemanUrlHelper {
 			$clean_url .= '/';
 		}
 
-		// Skip trailing slash for known file URLs.
-		if ( $add_trailing_slash && ! $this->has_file_extension( $clean_url ) ) {
+		// Skip trailing slash for known file URLs and for sites without trailing slashes.
+		if ( $add_trailing_slash && $wp_rewrite->use_trailing_slashes && ! $this->has_file_extension( $clean_url ) ) {
 			$clean_url = trailingslashit( $clean_url );
 		}
 
