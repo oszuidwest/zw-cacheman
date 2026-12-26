@@ -351,7 +351,7 @@ readonly class CachemanManager {
 	/**
 	 * Read the current purge queue, bypassing any request-local snapshot.
 	 *
-	 * @return array<array{type: PurgeType, url: string}>
+	 * @return array<array{type: PurgeType, url: string, id?: string}>
 	 */
 	private static function get_current_purge_queue(): array {
 		self::invalidate_purge_queue_cache();
@@ -478,10 +478,13 @@ readonly class CachemanManager {
 		try {
 			$existing_items = self::get_current_purge_queue();
 
-			// Preserve the first item for each URL and type.
+			// Keep one item per URL and type. The new ID stops a worker that is
+			// purging the old item from removing the new one.
+			$id           = wp_generate_uuid4();
+			$new_items    = array_map( static fn ( array $item ): array => array_merge( $item, [ 'id' => $id ] ), $purge_items );
 			$items_by_key = [];
-			foreach ( array_merge( $existing_items, $purge_items ) as $item ) {
-				$items_by_key[ self::item_key( $item ) ] ??= $item;
+			foreach ( array_merge( $existing_items, $new_items ) as $item ) {
+				$items_by_key[ self::item_key( $item ) ] = $item;
 			}
 			$all_items = array_values( $items_by_key );
 
