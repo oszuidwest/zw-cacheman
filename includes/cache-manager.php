@@ -123,15 +123,19 @@ readonly class CachemanManager {
 		$new_status = $post->post_status;
 		$old_status = $post_before ? $post_before->post_status : 'new';
 
-		// Skip if autosave or revision.
-		if ( wp_is_post_autosave( $post ) || wp_is_post_revision( $post ) ) {
+		// Skip revisions, autosaves included.
+		if ( wp_is_post_revision( $post ) ) {
 			return;
 		}
 
 		$this->logger->debug( 'Manager', 'Post ' . $post->ID . ' (' . $post->post_title . ') status changed from ' . $old_status . ' to ' . $new_status );
 
-		// Only process on publish/unpublish.
-		if ( 'publish' === $new_status || 'publish' === $old_status ) {
+		// The old version has the URL visitors know. An editor still gets that URL for a private post, so also compare the status.
+		if ( 'publish' === $old_status && ( 'publish' !== $new_status || get_permalink( $post_before ) !== get_permalink( $post ) ) ) {
+			$this->purge_post( $post_before );
+		}
+
+		if ( 'publish' === $new_status ) {
 			$this->purge_post( $post );
 		}
 	}
@@ -209,8 +213,8 @@ readonly class CachemanManager {
 	 * @param \WP_Post $post    Post object.
 	 */
 	public function handle_post_deletion( int $post_id, \WP_Post $post ): void {
-		// Skip if autosave or revision.
-		if ( wp_is_post_autosave( $post ) || wp_is_post_revision( $post ) ) {
+		// Only a published post has a public URL. That of a trashed post was purged when it went to the trash.
+		if ( 'publish' !== $post->post_status ) {
 			return;
 		}
 

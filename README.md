@@ -98,17 +98,13 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
-### Post Deletion Handling
+### Unpublishing, Moving and Deleting Posts
 
-When a post is deleted or moved to trash, the plugin handles cache purging intelligently:
+When a published post is unpublished or moved to the trash, its old URL is purged immediately, like that of any changed post. When a new slug or parent page changes the URL, both the old and the new URL are purged.
 
-   - Identifies if a post has a trashed status
-   - Attempts to reconstruct the original permalink by removing "__trashed" suffix
-   - Purges the post's permalink from cache
-   - Purges related feeds and archives
-   - Cleans up any API endpoints related to the deleted post
+Permanently deleting a published post purges all related URLs immediately, including feeds, archives and API endpoints. Emptying the trash, or permanently deleting a post that is not published, purges nothing.
 
-This ensures that when content is removed (whether temporarily or permanently), the cache is properly updated to reflect these changes.
+If your permalink structure contains `%category%`, the old URL stays cached after a change of category. WordPress has already saved the new category when the plugin builds the purge list.
 
 ### Taxonomy Term Updates
 
@@ -281,6 +277,11 @@ The plugin only purges base REST API URLs without query parameters. URLs like `/
 The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) but not combined feeds with comma-separated terms (e.g., `/regio/roosendaal,bergen-op-zoom/feed/`).
 
 **Solution**: Configure Cloudflare Cache Rules to handle these URL patterns appropriately.
+
+### Posts and the Homepage with a Query String
+When Cloudflare caches your pages, it keeps a separate copy for each query string by default, such as `?utm_source=newsletter`. For posts and the homepage, the plugin purges only the URL without a query string.
+
+**Solution**: Remove tracking parameters with a Cloudflare URL Rewrite Rule that uses `remove_query_args()`, so these links share one copy.
 
 ## Troubleshooting
 
