@@ -321,16 +321,6 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Stable identity of a purge item, used for queue deduplication.
-	 *
-	 * @param array{type: PurgeType, url: string} $item Purge item.
-	 * @return string
-	 */
-	private static function item_key( array $item ): string {
-		return $item['type']->value . '|' . $item['url'];
-	}
-
-	/**
 	 * Change the purge queue without losing changes made by other requests.
 	 *
 	 * The new queue is only stored if the old one is still in the database.
@@ -373,7 +363,7 @@ readonly class CachemanManager {
 			);
 			if ( $is_stored ) {
 				wp_cache_delete_multiple( [ ZW_CACHEMAN_QUEUE, 'notoptions' ], 'options' );
-				$this->logger->debug( 'Manager', 'Stored the purge queue. Total in queue: ' . count( $new_queue ) );
+				$this->logger->debug( 'Manager', 'Total in purge queue: ' . count( $new_queue ) );
 				return;
 			}
 		}
@@ -399,7 +389,7 @@ readonly class CachemanManager {
 			static function ( array $queue ) use ( $new_items ): array {
 				$items_by_key = [];
 				foreach ( array_merge( $queue, $new_items ) as $item ) {
-					$items_by_key[ self::item_key( $item ) ] = $item;
+					$items_by_key[ $item['type']->value . '|' . $item['url'] ] = $item;
 				}
 				return array_values( $items_by_key );
 			}
@@ -457,9 +447,7 @@ readonly class CachemanManager {
 			)
 		);
 
-		if ( empty( $failed_items ) ) {
-			$this->logger->debug( 'Manager', 'Successfully processed batch.' );
-		} else {
+		if ( ! empty( $failed_items ) ) {
 			$this->logger->error(
 				'Manager',
 				'Failed to process ' . count( $failed_items ) . ' of ' . count( $items_to_process ) . ' items.'

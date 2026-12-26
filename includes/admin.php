@@ -688,9 +688,8 @@ readonly class CachemanAdmin {
 
 			case 'clear_queue':
 				check_admin_referer( 'zw_cacheman_clear_queue', 'zw_cacheman_queue_nonce' );
-				$queue_count = count( get_option( ZW_CACHEMAN_QUEUE, [] ) );
 				delete_option( ZW_CACHEMAN_QUEUE );
-				$this->logger->debug( 'Admin', 'Manually cleared queue with ' . $queue_count . ' items' );
+				$this->logger->debug( 'Admin', 'Manually cleared purge queue' );
 				$redirect_args = [ 'zw_message' => 'queue_cleared' ];
 				break;
 
