@@ -326,8 +326,7 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Stable identity of a purge item, used for queue deduplication and for
-	 * removing processed items.
+	 * Stable identity of a purge item, used for queue deduplication.
 	 *
 	 * @param array{type: PurgeType, url: string} $item Purge item.
 	 * @return string
@@ -536,8 +535,7 @@ readonly class CachemanManager {
 	 * Purge a batch of queued items.
 	 *
 	 * Re-read the queue after the Cloudflare calls and remove only successful
-	 * items under the mutation lock. This preserves concurrent enqueues and
-	 * leaves failed items at the head for retry.
+	 * items under the mutation lock. This preserves concurrent enqueues.
 	 */
 	private function process_purge_queue(): void {
 		$queue = get_option( ZW_CACHEMAN_QUEUE, [] );
@@ -562,19 +560,6 @@ readonly class CachemanManager {
 
 		$failed_items = $this->purge_items( $items_to_process );
 
-		$purged_keys = [];
-		foreach ( $items_to_process as $item ) {
-			$purged_keys[ self::item_key( $item ) ] = true;
-		}
-		foreach ( $failed_items as $item ) {
-			unset( $purged_keys[ self::item_key( $item ) ] );
-		}
-
-		if ( empty( $purged_keys ) ) {
-			$this->logger->error( 'Manager', 'Failed to process batch of ' . count( $items_to_process ) . ' items. Will retry next run.' );
-			return;
-		}
-
 		$lock_value = $this->acquire_purge_queue_lock();
 		if ( null === $lock_value ) {
 			$this->logger->error( 'Manager', 'Could not acquire purge queue lock; purged items will retry next run.' );
@@ -582,15 +567,18 @@ readonly class CachemanManager {
 		}
 
 		try {
-			// Re-read the queue and drop only what was purged (autoload
-			// disabled for performance).
-			$current_queue = self::get_current_purge_queue();
-			$next_queue    = array_values(
-				array_filter(
-					$current_queue,
-					static fn ( array $item ): bool => ! isset( $purged_keys[ self::item_key( $item ) ] )
-				)
-			);
+			// Drop what was purged and move what failed to the tail, so it cannot
+			// block the items behind it.
+			$next_queue = [];
+			$retry      = [];
+			foreach ( self::get_current_purge_queue() as $item ) {
+				if ( in_array( $item, $failed_items, true ) ) {
+					$retry[] = $item;
+				} elseif ( ! in_array( $item, $items_to_process, true ) ) {
+					$next_queue[] = $item;
+				}
+			}
+			$next_queue = array_merge( $next_queue, $retry );
 
 			update_option( ZW_CACHEMAN_QUEUE, $next_queue, false );
 		} finally {
@@ -602,7 +590,7 @@ readonly class CachemanManager {
 		} else {
 			$this->logger->error(
 				'Manager',
-				'Failed to process ' . count( $failed_items ) . ' of ' . count( $items_to_process ) . ' items. Failed items will retry next run.'
+				'Failed to process ' . count( $failed_items ) . ' of ' . count( $items_to_process ) . ' items.'
 			);
 		}
 	}
