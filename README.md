@@ -98,9 +98,15 @@ Simultaneously, the plugin queues these related URLs for batch processing:
    - `sportsgazette.com/author-sitemap` (as prefix, for post types with author support)
    - News and Video sitemaps when the Yoast News/Video add-ons are active
 
+### Unpublishing and Moving Posts
+
+When a published post is unpublished or moved to the trash, its old URL is purged immediately. When a new slug or parent page changes the URL, both the old and the new URL are purged.
+
+If your permalink structure contains `%category%` and a change of category changes the URL, the old URL stays cached. WordPress has already saved the new category when the plugin builds the purge list.
+
 ### Post Deletion Handling
 
-When a post is deleted or moved to trash, the plugin handles cache purging intelligently:
+When a post is permanently deleted, the plugin handles cache purging intelligently:
 
    - Identifies if a post has a trashed status
    - Attempts to reconstruct the original permalink by removing "__trashed" suffix
@@ -281,6 +287,11 @@ The plugin only purges base REST API URLs without query parameters. URLs like `/
 The plugin purges individual taxonomy feeds (e.g., `/regio/roosendaal/feed/`) but not combined feeds with comma-separated terms (e.g., `/regio/roosendaal,bergen-op-zoom/feed/`).
 
 **Solution**: Configure Cloudflare Cache Rules to handle these URL patterns appropriately.
+
+### Posts and the Homepage with a Query String
+When Cloudflare caches your pages, it keeps a separate copy for each query string by default, such as `?utm_source=newsletter`. For posts and the homepage, the plugin purges only the URL without a query string.
+
+**Solution**: Remove tracking parameters with a Cloudflare URL Rewrite Rule that uses `remove_query_args()`, so these links share one copy.
 
 ## Troubleshooting
 

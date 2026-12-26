@@ -63,7 +63,7 @@ readonly class CachemanUrlDelver {
 			}
 		} else {
 			// Only add the current permalink for non-trashed posts.
-			$permalink = get_permalink( $post->ID );
+			$permalink = get_permalink( $post );
 			if ( $permalink ) {
 				$urls[] = [
 					'url'  => $permalink,
@@ -74,7 +74,7 @@ readonly class CachemanUrlDelver {
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 
@@ -284,7 +284,7 @@ readonly class CachemanUrlDelver {
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 
@@ -399,7 +399,7 @@ readonly class CachemanUrlDelver {
 
 		// Home URL.
 		$urls[] = [
-			'url'  => get_home_url(),
+			'url'  => home_url( '/' ),
 			'type' => PurgeType::File,
 		];
 
