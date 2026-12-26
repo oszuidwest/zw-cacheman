@@ -17,8 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 readonly class CachemanManager {
 
 	/**
-	 * How often to try to store a change to the purge queue. A try fails when
-	 * another request stored a change in the meantime.
+	 * Maximum tries to store a queue change. 40 requests at once needed up to 34.
 	 */
 	private const int QUEUE_WRITE_ATTEMPTS = 50;
 
@@ -338,9 +337,8 @@ readonly class CachemanManager {
 	 * If not, another request was first and the change is made to its queue.
 	 *
 	 * @param \Closure $change Gets the current queue and returns the new one. Can run more than once.
-	 * @return array<array{type: PurgeType, url: string, id?: string}>|null The stored queue, or null when it could not be stored.
 	 */
-	private function change_purge_queue( \Closure $change ): ?array {
+	private function change_purge_queue( \Closure $change ): void {
 		global $wpdb;
 
 		for ( $attempt = 0; $attempt < self::QUEUE_WRITE_ATTEMPTS; $attempt++ ) {
@@ -365,22 +363,22 @@ readonly class CachemanManager {
 			$new_queue = $change( is_array( $old_queue ) ? $old_queue : [] );
 			$new_value = maybe_serialize( $new_queue );
 
-			if ( $new_value === $old_value || $wpdb->update(
+			$is_stored = $new_value === $old_value || $wpdb->update(
 				$wpdb->options,
 				[ 'option_value' => $new_value ],
 				[
 					'option_name'  => ZW_CACHEMAN_QUEUE,
 					'option_value' => $old_value,
 				]
-			) ) {
+			);
+			if ( $is_stored ) {
 				wp_cache_delete_multiple( [ ZW_CACHEMAN_QUEUE, 'notoptions' ], 'options' );
-				return $new_queue;
+				$this->logger->debug( 'Manager', 'Stored the purge queue. Total in queue: ' . count( $new_queue ) );
+				return;
 			}
 		}
 
 		$this->logger->error( 'Manager', 'Could not store the purge queue.' );
-
-		return null;
 	}
 
 	/**
@@ -397,7 +395,7 @@ readonly class CachemanManager {
 		// purging the old item from removing the new one.
 		$id        = wp_generate_uuid4();
 		$new_items = array_map( static fn ( array $item ): array => array_merge( $item, [ 'id' => $id ] ), $purge_items );
-		$queue     = $this->change_purge_queue(
+		$this->change_purge_queue(
 			static function ( array $queue ) use ( $new_items ): array {
 				$items_by_key = [];
 				foreach ( array_merge( $queue, $new_items ) as $item ) {
@@ -406,22 +404,6 @@ readonly class CachemanManager {
 				return array_values( $items_by_key );
 			}
 		);
-
-		if ( null !== $queue ) {
-			$this->logger->debug( 'Manager', 'Queued ' . count( $new_items ) . ' purge items. Total in queue: ' . count( $queue ) );
-		}
-	}
-
-	/**
-	 * Clear the purge queue.
-	 *
-	 * @return int Number of removed items.
-	 */
-	public function clear_purge_queue(): int {
-		$queue_count = count( get_option( ZW_CACHEMAN_QUEUE, [] ) );
-		delete_option( ZW_CACHEMAN_QUEUE );
-
-		return $queue_count;
 	}
 
 	/**
@@ -441,9 +423,6 @@ readonly class CachemanManager {
 
 	/**
 	 * Purge a batch of queued items.
-	 *
-	 * The queue can change during the Cloudflare calls, so the result is
-	 * applied to the queue as it is afterwards.
 	 */
 	private function process_purge_queue(): void {
 		$queue = get_option( ZW_CACHEMAN_QUEUE, [] );
@@ -471,18 +450,15 @@ readonly class CachemanManager {
 		// Drop what was purged and move what failed to the tail, so it cannot
 		// block the items behind it. An admin may have cleared the queue during
 		// the purge, so only keep failed items that are still queued.
-		$next_queue = $this->change_purge_queue(
+		$this->change_purge_queue(
 			static fn ( array $queue ): array => array_merge(
 				array_filter( $queue, static fn ( array $item ): bool => ! in_array( $item, $items_to_process, true ) ),
 				array_filter( $queue, static fn ( array $item ): bool => in_array( $item, $failed_items, true ) )
 			)
 		);
-		if ( null === $next_queue ) {
-			return;
-		}
 
 		if ( empty( $failed_items ) ) {
-			$this->logger->debug( 'Manager', 'Successfully processed batch. ' . count( $next_queue ) . ' items remaining in queue.' );
+			$this->logger->debug( 'Manager', 'Successfully processed batch.' );
 		} else {
 			$this->logger->error(
 				'Manager',
