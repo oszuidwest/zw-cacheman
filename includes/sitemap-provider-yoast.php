@@ -49,7 +49,9 @@ final readonly class CachemanYoastSitemapProvider implements CachemanSitemapProv
 		$items = [
 			$this->file_item( 'sitemap_index.xml' ),
 		];
-		$items = array_merge( $items, $this->paginated_sitemap_items( "{$post_type}-sitemap" ) );
+		if ( is_post_type_viewable( $post_type ) ) {
+			$items = array_merge( $items, $this->paginated_sitemap_items( "{$post_type}-sitemap" ) );
+		}
 
 		if ( post_type_supports( $post_type, 'author' ) ) {
 			$items = array_merge( $items, $this->paginated_sitemap_items( 'author-sitemap' ) );

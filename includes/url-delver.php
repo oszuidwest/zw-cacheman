@@ -46,7 +46,7 @@ readonly class CachemanUrlDelver {
 			$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
 
 			// Only proceed if we actually have a trashed suffix.
-			if ( $clean_slug !== $post->post_name ) {
+			if ( $clean_slug !== $post->post_name && is_post_type_viewable( $post->post_type ) ) {
 				// Simulate non-trashed post for permalink generation.
 				$resurrected_post              = clone $post;
 				$resurrected_post->post_name   = $clean_slug;
@@ -61,8 +61,8 @@ readonly class CachemanUrlDelver {
 					];
 				}
 			}
-		} else {
-			// Only add the current permalink for non-trashed posts.
+		} elseif ( is_post_type_viewable( $post->post_type ) ) {
+			// Only add the current permalink for non-trashed posts. WordPress makes one up for types without pages.
 			$permalink = get_permalink( $post );
 			if ( $permalink ) {
 				$urls[] = [
@@ -147,10 +147,9 @@ readonly class CachemanUrlDelver {
 			'type' => PurgeType::File,
 		];
 
-		$post_feed_link = get_post_comments_feed_link( $post->ID );
-		if ( $post_feed_link ) {
+		if ( is_post_type_viewable( $post->post_type ) ) {
 			$urls[] = [
-				'url'  => $post_feed_link,
+				'url'  => get_post_comments_feed_link( $post->ID ),
 				'type' => PurgeType::File,
 			];
 		}
