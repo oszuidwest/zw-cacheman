@@ -106,15 +106,7 @@ If your permalink structure contains `%category%` and a change of category chang
 
 ### Post Deletion Handling
 
-When a post is permanently deleted, the plugin handles cache purging intelligently:
-
-   - Identifies if a post has a trashed status
-   - Attempts to reconstruct the original permalink by removing "__trashed" suffix
-   - Purges the post's permalink from cache
-   - Purges related feeds and archives
-   - Cleans up any API endpoints related to the deleted post
-
-This ensures that when content is removed (whether temporarily or permanently), the cache is properly updated to reflect these changes.
+Permanently deleting a published post purges the same URLs as saving it. The plugin skips drafts and posts already in the trash.
 
 ### Taxonomy Term Updates
 

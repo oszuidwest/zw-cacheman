@@ -38,38 +38,13 @@ readonly class CachemanUrlDelver {
 	 */
 	public function get_high_priority_purge_items( \WP_Post $post ): array {
 		$urls = [];
-		// Log if we're working with a trashed post.
-		if ( 'trash' === $post->post_status ) {
-			$this->logger->debug( 'URL Delver', 'Working with tashed post ' . $post->ID . ', will try to resurrect original permalink' );
 
-			// For trashed posts, skip current permalink and go straight to recovery.
-			$clean_slug = preg_replace( '/__trashed$/', '', $post->post_name );
-
-			// Only proceed if we actually have a trashed suffix.
-			if ( $clean_slug !== $post->post_name && is_post_type_viewable( $post->post_type ) ) {
-				// Simulate non-trashed post for permalink generation.
-				$resurrected_post              = clone $post;
-				$resurrected_post->post_name   = $clean_slug;
-				$resurrected_post->post_status = 'publish';
-
-				// Get clean permalink.
-				$clean_permalink = get_permalink( $resurrected_post );
-				if ( $clean_permalink ) {
-					$urls[] = [
-						'url'  => $clean_permalink,
-						'type' => PurgeType::File,
-					];
-				}
-			}
-		} elseif ( is_post_type_viewable( $post->post_type ) ) {
-			// Only add the current permalink for non-trashed posts. WordPress makes one up for types without pages.
-			$permalink = get_permalink( $post );
-			if ( $permalink ) {
-				$urls[] = [
-					'url'  => $permalink,
-					'type' => PurgeType::File,
-				];
-			}
+		// WordPress makes up a permalink for types without pages.
+		if ( is_post_type_viewable( $post->post_type ) ) {
+			$urls[] = [
+				'url'  => get_permalink( $post ),
+				'type' => PurgeType::File,
+			];
 		}
 
 		// Home URL.
@@ -126,7 +101,7 @@ readonly class CachemanUrlDelver {
 	 * @param array<\WP_Term> $removed_terms Terms just removed from the post; their archives changed too.
 	 * @return array<array{type: PurgeType, url: string}> List of purge items.
 	 */
-	public function get_low_priority_purge_items( \WP_Post $post, array $removed_terms = [] ): array {
+	public function get_low_priority_purge_items( \WP_Post $post, array $removed_terms ): array {
 		$urls = [];
 
 		// Post type archive as prefix.
@@ -239,27 +214,6 @@ readonly class CachemanUrlDelver {
 		$this->logger->debug( 'URL Delver', 'Generated ' . count( $purge_items ) . ' low priority purge items for post ID ' . $post->ID );
 
 		return $purge_items;
-	}
-
-	/**
-	 * Get purge items for a deleted post
-	 *
-	 * @param int      $post_id Post ID.
-	 * @param \WP_Post $post    Post object.
-	 * @return array<array{type: PurgeType, url: string}> List of purge items.
-	 */
-	public function get_deleted_post_purge_items( int $post_id, \WP_Post $post ): array {
-		// For deleted posts, we'll combine both high and low priority URLs.
-		// since we want to purge everything related to this post immediately.
-		$high_priority_items = $this->get_high_priority_purge_items( $post );
-		$low_priority_items  = $this->get_low_priority_purge_items( $post );
-
-		// Combine both sets of purge items.
-		$all_items = array_merge( $high_priority_items, $low_priority_items );
-
-		$this->logger->debug( 'URL Delver', 'Generated ' . count( $all_items ) . ' purge items for deleted post ID ' . $post_id );
-
-		return $all_items;
 	}
 
 	/**
