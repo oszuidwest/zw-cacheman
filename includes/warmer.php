@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Warms page URLs after they are purged.
  *
  * The queue is a non-autoloaded option mutated with plain read-modify-write,
- * like the purge queue. Warming is best-effort: concurrent writers can lose
+ * unlike the purge queue. Warming is best-effort: concurrent writers can lose
  * an enqueue, and overlapping cron runs can fetch a URL more than once. The
  * worst case either way is a page warmed by a visitor instead of the server,
  * or redundant GETs — never a missed purge.
