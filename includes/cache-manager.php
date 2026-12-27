@@ -57,8 +57,8 @@ readonly class CachemanManager {
 		// Lets other code purge a published post whose page changed without a save.
 		add_action( 'zw_cacheman_purge_post', $this->handle_purge_request( ... ) );
 
-		// Hook into post deletion.
-		add_action( 'before_delete_post', $this->handle_post_deletion( ... ), 10, 2 );
+		// Hook into post deletion. A draft or a post in the trash has nothing left to purge.
+		add_action( 'before_delete_post', $this->handle_purge_request( ... ) );
 
 		// Hook into taxonomy term changes.
 		add_action( 'created_term', $this->handle_term_change( ... ), 10, 3 );
@@ -136,7 +136,7 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Handle the zw_cacheman_purge_post action
+	 * Handle the zw_cacheman_purge_post action and a permanent delete
 	 *
 	 * @param int $post_id Post ID.
 	 */
@@ -199,27 +199,6 @@ readonly class CachemanManager {
 		}
 		unset( $this->removed_tt_ids[ $post_id ] );
 		return $terms;
-	}
-
-	/**
-	 * Handle post deletion
-	 *
-	 * @param int      $post_id Post ID.
-	 * @param \WP_Post $post    Post object.
-	 */
-	public function handle_post_deletion( int $post_id, \WP_Post $post ): void {
-		// Skip if autosave or revision.
-		if ( wp_is_post_autosave( $post ) || wp_is_post_revision( $post ) ) {
-			return;
-		}
-
-		$this->logger->debug( 'Manager', 'Post ' . $post_id . ' (' . $post->post_title . ') was deleted' );
-
-		// Get purge items for a deleted post.
-		$this->purge_now_or_queue(
-			$this->url_delver->get_deleted_post_purge_items( $post_id, $post ),
-			'purge items for deleted post ID ' . $post_id
-		);
 	}
 
 	/**
