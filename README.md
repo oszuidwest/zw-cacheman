@@ -102,7 +102,7 @@ Simultaneously, the plugin queues these related URLs for batch processing:
 
 When a published post is unpublished or moved to the trash, its old URL is purged immediately. When a new slug or parent page changes the URL, both the old and the new URL are purged.
 
-The pages below a page have its slug in their URL. They get another URL when that page gets another slug or parent, moves to or from the trash, or is deleted for good. The plugin then queues the old and the new URLs of every published page below it, at any depth.
+A new slug or parent, the trash, a restore and a permanent delete can also change the URLs of the pages below a page. The plugin queues the old and the new URLs of all published pages below it, at every level.
 
 If your permalink structure contains `%category%` and a change of category changes the URL, the old URL stays cached. WordPress has already saved the new category when the plugin builds the purge list.
 

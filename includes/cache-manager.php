@@ -60,8 +60,8 @@ readonly class CachemanManager {
 		// Hook into post deletion. A draft or a post in the trash has nothing left to purge.
 		add_action( 'before_delete_post', $this->handle_purge_request( ... ) );
 
-		// The slug of a page is in the URL of every page below it. These hooks run before the page changes,
-		// so the old URLs can still be read. The trash stores its "__trashed" slug before pre_post_update.
+		// Read the URLs of the pages below a page before it changes. The trash needs its own hook, because
+		// WordPress adds __trashed to the slug before pre_post_update.
 		add_action( 'before_delete_post', $this->handle_ancestor_change( ... ) );
 		add_action( 'wp_trash_post', $this->handle_ancestor_change( ... ) );
 		add_action( 'pre_post_update', $this->handle_ancestor_change( ... ), 10, 2 );
@@ -155,14 +155,10 @@ readonly class CachemanManager {
 	}
 
 	/**
-	 * Queue a purge for the published pages below a page when their URLs change
-	 *
-	 * Runs before a page is deleted for good, moved to the trash or updated. Such a change
-	 * can give the pages below it another URL without a save of those pages. Their purge
-	 * items are built here, with the old URLs, and queued with the new ones after the change.
+	 * Queue a purge for the published pages below a page when their URLs may change without a save
 	 *
 	 * @param int                  $post_id ID of the page that is about to change.
-	 * @param array<string, mixed> $data    New post data on an update, empty on a delete or a move to the trash.
+	 * @param array<string, mixed> $data    New values on pre_post_update, empty on the other hooks.
 	 */
 	public function handle_ancestor_change( int $post_id, array $data = [] ): void {
 		$post = get_post( $post_id );
@@ -170,19 +166,19 @@ readonly class CachemanManager {
 			return;
 		}
 
-		// An update changes the URLs below the page only when it changes the slug or the parent.
+		// An update that keeps the slug and the parent moves nothing.
 		if ( $data && $data['post_name'] === $post->post_name && (int) $data['post_parent'] === $post->post_parent ) {
 			return;
 		}
 
-		// One query for each level. A page of any status passes its slug on, and post__not_in stops a parent loop.
+		// One query per level, through pages of any status. Leaving out the page itself stops a parent loop.
 		$ids   = [];
 		$level = [ $post_id ];
 		while ( $level ) {
 			$level = get_posts(
 				[
 					'post_parent__in' => $level,
-					'post__not_in'    => $ids,
+					'post__not_in'    => [ $post_id ],
 					'post_type'       => $post->post_type,
 					'post_status'     => get_post_stati(),
 					'numberposts'     => -1,
@@ -190,43 +186,31 @@ readonly class CachemanManager {
 					'lang'            => '', // Polylang would leave out the pages in another language.
 				]
 			);
-			$ids   = array_merge( $ids, $level );
+			array_push( $ids, ...$level );
 		}
 
-		$old_items = $this->get_post_purge_items( $ids );
+		$get_items = function () use ( $ids ): array {
+			_prime_post_caches( $ids, true, false );
+			$posts = wp_list_filter( array_map( 'get_post', $ids ), [ 'post_status' => 'publish' ] );
+
+			// The low priority items are for the sitemaps, and one page is enough for those.
+			$low_priority = $posts ? $this->url_delver->get_low_priority_purge_items( reset( $posts ), [] ) : [];
+			return array_merge( $low_priority, ...array_map( $this->url_delver->get_high_priority_purge_items( ... ), $posts ) );
+		};
+
+		$old_items = $get_items();
 		if ( ! $old_items ) {
 			return;
 		}
 
-		// The new URLs exist on the hook that follows the change. It runs for every post: wait for this page, once.
+		// Both hooks run when the new URLs can be read, and for every post: wait for this page, once.
 		$after      = 'before_delete_post' === current_action() ? 'after_delete_post' : 'post_updated';
-		$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $ids, $old_items ): void {
+		$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $get_items, $old_items ): void {
 			if ( $changed_id === $post_id && remove_action( $after, $queue_once ) ) {
-				$this->queue_purge_items( array_merge( $old_items, $this->get_post_purge_items( $ids ) ) );
+				$this->queue_purge_items( array_merge( $old_items, $get_items() ) );
 			}
 		};
 		add_action( $after, $queue_once );
-	}
-
-	/**
-	 * Get the purge items for the published posts in a list
-	 *
-	 * @param array<int> $post_ids Post IDs.
-	 * @return array<array{type: PurgeType, url: string}> List of purge items.
-	 */
-	private function get_post_purge_items( array $post_ids ): array {
-		_prime_post_caches( $post_ids, true, false ); // All posts and their terms in two queries.
-
-		$posts = array_filter( array_map( 'get_post', $post_ids ), static fn ( ?\WP_Post $post ): bool => 'publish' === $post?->post_status );
-		if ( ! $posts ) {
-			return [];
-		}
-
-		// The low priority items are there for the sitemaps, which are the same for every post of a type.
-		return array_merge(
-			$this->url_delver->get_low_priority_purge_items( reset( $posts ), [] ),
-			...array_map( $this->url_delver->get_high_priority_purge_items( ... ), $posts )
-		);
 	}
 
 	/**
