@@ -225,26 +225,16 @@ readonly class CachemanUrlHelper {
 	 * @return array<string> Array of cleaned, valid prefixes.
 	 */
 	public function clean_prefixes( array $prefixes ): array {
-		$clean_prefixes   = array();
-		$skipped_prefixes = array();
+		$clean_prefixes = array();
 
 		foreach ( $prefixes as $prefix ) {
-			if ( empty( $prefix ) ) {
-				continue;
-			}
-
 			// A query string is invalid in a prefix. For a hostname without a path, Cloudflare purges the whole site.
 			if ( str_contains( $prefix, '?' ) || ! str_contains( rtrim( $prefix, '/' ), '/' ) ) {
-				$skipped_prefixes[] = $prefix;
 				$this->logger->debug( 'URL Helper', 'Skipping prefix with a query string or without a path: ' . $prefix );
 				continue;
 			}
 
 			$clean_prefixes[] = $prefix;
-		}
-
-		if ( ! empty( $skipped_prefixes ) ) {
-			$this->logger->debug( 'URL Helper', 'Skipped ' . count( $skipped_prefixes ) . ' invalid prefixes' );
 		}
 
 		// Remove duplicates.
