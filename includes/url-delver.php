@@ -122,7 +122,7 @@ readonly class CachemanUrlDelver {
 			'type' => PurgeType::File,
 		];
 
-		// The comment feed, for a post that can get comments or pings or has some: the rule of feed_links_extra() in core.
+		// WordPress links the comment feed under the same conditions, see feed_links_extra().
 		if ( is_post_type_viewable( $post->post_type ) && ( comments_open( $post ) || pings_open( $post ) || $post->comment_count > 0 ) ) {
 			$urls[] = [
 				'url'  => get_post_comments_feed_link( $post->ID ),
