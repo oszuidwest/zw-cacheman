@@ -141,12 +141,15 @@ readonly class CachemanUrlHelper {
 			return false;
 		}
 
-		// Format: "www.example.com/path" (no protocol).
-		// If path is empty, use root path.
-		$path = ! empty( $parsed['path'] ) ? $parsed['path'] : '/';
+		// Cloudflare purges the whole site for a prefix without a path.
+		$path = rtrim( $parsed['path'] ?? '', '/' );
+		if ( '' === $path ) {
+			$this->logger->debug( 'URL Helper', 'Missing path in URL, invalid for prefix: ' . $url );
+			return false;
+		}
 
-		// Return without trailing slash for prefixes.
-		return $parsed['host'] . rtrim( $path, '/' );
+		// Format: "www.example.com/path" (no protocol, no trailing slash).
+		return $parsed['host'] . $path;
 	}
 
 	/**
