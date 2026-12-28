@@ -228,7 +228,7 @@ readonly class CachemanUrlHelper {
 		$clean_prefixes = array();
 
 		foreach ( $prefixes as $prefix ) {
-			// A query string is invalid in a prefix. For a hostname without a path, Cloudflare purges the whole site.
+			// A query string is invalid in a prefix. For a hostname without a path, Cloudflare purges everything on that host.
 			if ( str_contains( $prefix, '?' ) || ! str_contains( rtrim( $prefix, '/' ), '/' ) ) {
 				$this->logger->debug( 'URL Helper', 'Skipping prefix with a query string or without a path: ' . $prefix );
 				continue;
