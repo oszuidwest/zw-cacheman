@@ -166,7 +166,6 @@ readonly class CachemanManager {
 			return;
 		}
 
-		// An update that keeps the slug and the parent moves nothing.
 		if ( $data && $data['post_name'] === $post->post_name && (int) $data['post_parent'] === $post->post_parent ) {
 			return;
 		}
@@ -193,7 +192,7 @@ readonly class CachemanManager {
 			_prime_post_caches( $ids, true, false );
 			$posts = wp_list_filter( array_map( 'get_post', $ids ), [ 'post_status' => 'publish' ] );
 
-			// The low priority items are for the sitemaps, and one page is enough for those.
+			// One page is enough to include the sitemaps for this post type.
 			$low_priority = $posts ? $this->url_delver->get_low_priority_purge_items( reset( $posts ), [] ) : [];
 			return array_merge( $low_priority, ...array_map( $this->url_delver->get_high_priority_purge_items( ... ), $posts ) );
 		};
@@ -203,7 +202,7 @@ readonly class CachemanManager {
 			return;
 		}
 
-		// Both hooks run when the new URLs can be read, and for every post: wait for this page, once.
+		// Wait for this page. On deletion WordPress clears the children's caches before after_delete_post.
 		$after      = 'before_delete_post' === current_action() ? 'after_delete_post' : 'post_updated';
 		$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $get_items, $old_items ): void {
 			if ( $changed_id === $post_id && remove_action( $after, $queue_once ) ) {
