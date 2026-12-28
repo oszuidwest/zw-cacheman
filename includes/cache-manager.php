@@ -194,18 +194,18 @@ readonly class CachemanManager {
 		}
 
 		$old_items = $this->get_post_purge_items( $ids );
-		if ( $old_items ) {
-			// The new URLs exist on the hook that follows the change, and post_updated also runs when a REST save
-			// fails after the post is stored. The hook runs for every post: wait for this page, once.
-			$after      = 'before_delete_post' === current_action() ? 'after_delete_post' : 'post_updated';
-			$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $ids, $old_items ): void {
-				if ( $changed_id === $post_id && remove_action( $after, $queue_once ) ) {
-					$this->logger->debug( 'Manager', 'Queueing the pages below post ID ' . $post_id . ': their URLs changed' );
-					$this->queue_purge_items( array_merge( $old_items, $this->get_post_purge_items( $ids ) ) );
-				}
-			};
-			add_action( $after, $queue_once );
+		if ( ! $old_items ) {
+			return;
 		}
+
+		// The new URLs exist on the hook that follows the change. It runs for every post: wait for this page, once.
+		$after      = 'before_delete_post' === current_action() ? 'after_delete_post' : 'post_updated';
+		$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $ids, $old_items ): void {
+			if ( $changed_id === $post_id && remove_action( $after, $queue_once ) ) {
+				$this->queue_purge_items( array_merge( $old_items, $this->get_post_purge_items( $ids ) ) );
+			}
+		};
+		add_action( $after, $queue_once );
 	}
 
 	/**
@@ -217,15 +217,16 @@ readonly class CachemanManager {
 	private function get_post_purge_items( array $post_ids ): array {
 		_prime_post_caches( $post_ids, true, false ); // All posts and their terms in two queries.
 
-		$items = [];
-		foreach ( array_map( 'get_post', $post_ids ) as $post ) {
-			if ( $post && 'publish' === $post->post_status ) {
-				// The low priority items are there for the sitemaps, which are the same for every post of a type.
-				$items[] = $items ? [] : $this->url_delver->get_low_priority_purge_items( $post, [] );
-				$items[] = $this->url_delver->get_high_priority_purge_items( $post );
-			}
+		$posts = array_filter( array_map( 'get_post', $post_ids ), static fn ( ?\WP_Post $post ): bool => 'publish' === $post?->post_status );
+		if ( ! $posts ) {
+			return [];
 		}
-		return array_merge( ...$items );
+
+		// The low priority items are there for the sitemaps, which are the same for every post of a type.
+		return array_merge(
+			$this->url_delver->get_low_priority_purge_items( reset( $posts ), [] ),
+			...array_map( $this->url_delver->get_high_priority_purge_items( ... ), $posts )
+		);
 	}
 
 	/**
