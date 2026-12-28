@@ -141,15 +141,12 @@ readonly class CachemanUrlHelper {
 			return false;
 		}
 
-		// Cloudflare purges the whole site for a prefix without a path.
-		$path = rtrim( $parsed['path'] ?? '', '/' );
-		if ( '' === $path ) {
-			$this->logger->debug( 'URL Helper', 'Missing path in URL, invalid for prefix: ' . $url );
-			return false;
-		}
+		// Format: "www.example.com/path" (no protocol).
+		// If path is empty, use root path.
+		$path = ! empty( $parsed['path'] ) ? $parsed['path'] : '/';
 
-		// Format: "www.example.com/path" (no protocol, no trailing slash).
-		return $parsed['host'] . $path;
+		// Return without trailing slash for prefixes.
+		return $parsed['host'] . rtrim( $path, '/' );
 	}
 
 	/**
@@ -236,10 +233,10 @@ readonly class CachemanUrlHelper {
 				continue;
 			}
 
-			// If the prefix contains a query string character, skip it.
-			if ( strpos( $prefix, '?' ) !== false ) {
+			// A query string is invalid in a prefix. For a hostname without a path, Cloudflare purges the whole site.
+			if ( str_contains( $prefix, '?' ) || ! str_contains( rtrim( $prefix, '/' ), '/' ) ) {
 				$skipped_prefixes[] = $prefix;
-				$this->logger->debug( 'URL Helper', 'Skipping prefix with query string: ' . $prefix );
+				$this->logger->debug( 'URL Helper', 'Skipping prefix with a query string or without a path: ' . $prefix );
 				continue;
 			}
 
@@ -247,7 +244,7 @@ readonly class CachemanUrlHelper {
 		}
 
 		if ( ! empty( $skipped_prefixes ) ) {
-			$this->logger->debug( 'URL Helper', 'Skipped ' . count( $skipped_prefixes ) . ' prefixes with query strings' );
+			$this->logger->debug( 'URL Helper', 'Skipped ' . count( $skipped_prefixes ) . ' invalid prefixes' );
 		}
 
 		// Remove duplicates.
