@@ -122,7 +122,8 @@ readonly class CachemanUrlDelver {
 			'type' => PurgeType::File,
 		];
 
-		if ( is_post_type_viewable( $post->post_type ) ) {
+		// The comment feed, for a post that can get comments or pings or has some: the rule of feed_links_extra() in core.
+		if ( is_post_type_viewable( $post->post_type ) && ( comments_open( $post ) || pings_open( $post ) || $post->comment_count > 0 ) ) {
 			$urls[] = [
 				'url'  => get_post_comments_feed_link( $post->ID ),
 				'type' => PurgeType::File,
