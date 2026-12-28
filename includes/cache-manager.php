@@ -60,6 +60,12 @@ readonly class CachemanManager {
 		// Hook into post deletion. A draft or a post in the trash has nothing left to purge.
 		add_action( 'before_delete_post', $this->handle_purge_request( ... ) );
 
+		// Read the URLs of the pages below a page before it changes. The trash needs its own hook, because
+		// WordPress adds __trashed to the slug before pre_post_update.
+		add_action( 'before_delete_post', $this->handle_ancestor_change( ... ) );
+		add_action( 'wp_trash_post', $this->handle_ancestor_change( ... ) );
+		add_action( 'pre_post_update', $this->handle_ancestor_change( ... ), 10, 2 );
+
 		// Hook into taxonomy term changes.
 		add_action( 'created_term', $this->handle_term_change( ... ), 10, 3 );
 		add_action( 'edited_term', $this->handle_term_change( ... ), 10, 3 );
@@ -146,6 +152,64 @@ readonly class CachemanManager {
 		if ( $post && 'publish' === $post->post_status ) {
 			$this->purge_post( $post );
 		}
+	}
+
+	/**
+	 * Queue a purge for the published pages below a page when their URLs may change without a save
+	 *
+	 * @param int                  $post_id ID of the page that is about to change.
+	 * @param array<string, mixed> $data    New values on pre_post_update, empty on the other hooks.
+	 */
+	public function handle_ancestor_change( int $post_id, array $data = [] ): void {
+		$post = get_post( $post_id );
+		if ( ! $post || ! is_post_type_hierarchical( $post->post_type ) ) {
+			return;
+		}
+
+		if ( $data && $data['post_name'] === $post->post_name && (int) $data['post_parent'] === $post->post_parent ) {
+			return;
+		}
+
+		// One query per level, through pages of any status. Leaving out the page itself stops a parent loop.
+		$ids   = [];
+		$level = [ $post_id ];
+		while ( $level ) {
+			$level = get_posts(
+				[
+					'post_parent__in' => $level,
+					'post__not_in'    => [ $post_id ],
+					'post_type'       => $post->post_type,
+					'post_status'     => get_post_stati(),
+					'numberposts'     => -1,
+					'fields'          => 'ids',
+					'lang'            => '', // Polylang would leave out the pages in another language.
+				]
+			);
+			array_push( $ids, ...$level );
+		}
+
+		$get_items = function () use ( $ids ): array {
+			_prime_post_caches( $ids, true, false );
+			$posts = wp_list_filter( array_map( 'get_post', $ids ), [ 'post_status' => 'publish' ] );
+
+			// One page is enough to include the sitemaps for this post type.
+			$low_priority = $posts ? $this->url_delver->get_low_priority_purge_items( reset( $posts ), [] ) : [];
+			return array_merge( $low_priority, ...array_map( $this->url_delver->get_high_priority_purge_items( ... ), $posts ) );
+		};
+
+		$old_items = $get_items();
+		if ( ! $old_items ) {
+			return;
+		}
+
+		// Wait for this page. On deletion WordPress clears the children's caches before after_delete_post.
+		$after      = 'before_delete_post' === current_action() ? 'after_delete_post' : 'post_updated';
+		$queue_once = function ( int $changed_id ) use ( &$queue_once, $after, $post_id, $get_items, $old_items ): void {
+			if ( $changed_id === $post_id && remove_action( $after, $queue_once ) ) {
+				$this->queue_purge_items( array_merge( $old_items, $get_items() ) );
+			}
+		};
+		add_action( $after, $queue_once );
 	}
 
 	/**
